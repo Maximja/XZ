@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2 class="mb-4"><i class="fas fa-plus"></i> Добавить смену водителя</h2>
+
+<form method="POST" id="shiftForm">
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <i class="fas fa-user"></i> Основная информация
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">ФИО водителя *</label>
+                        <input type="text" class="form-control" name="driver_name" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Номер машины *</label>
+                        <input type="text" class="form-control" name="car_number" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Дата смены *</label>
+                        <input type="date" class="form-control" name="shift_date" required
+                              value="{{ now.strftime('%Y-%m-%d') }}">
+                    </div>
+
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="form-label">Время начала *</label>
+                            <input type="time" class="form-control" name="start_time" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Время окончания *</label>
+                            <input type="time" class="form-control" name="end_time" required>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <i class="fas fa-road"></i> Пробег
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="form-label">Начальный пробег (км) *</label>
+                            <input type="number" class="form-control" name="start_mileage" required min="0">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Конечный пробег (км) *</label>
+                            <input type="number" class="form-control" name="end_mileage" required min="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header bg-warning text-dark">
+            <i class="fas fa-money-bill-wave"></i> Выручка за смену
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4">
+                    <label class="form-label">Общая выручка (руб) *</label>
+                    <input type="number" step="0.01" class="form-control" name="total_income" required min="0"
+                           id="total_income" onchange="calculatePreview()">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Наличные (руб) *</label>
+                    <input type="number" step="0.01" class="form-control" name="cash_income" required min="0"
+                           id="cash_income" onchange="calculatePreview()">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Безналичные (руб) *</label>
+                    <input type="number" step="0.01" class="form-control" name="card_income" required min="0"
+                           id="card_income" onchange="calculatePreview()">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header bg-info text-white">
+            <i class="fas fa-gas-pump"></i> Заправки
+            <button type="button" class="btn btn-sm btn-light float-end" onclick="addFuelField()">
+                <i class="fas fa-plus"></i> Добавить заправку
+            </button>
+        </div>
+        <div class="card-body" id="fuel-fields">
+            <div class="fuel-field mb-2">
+                <div class="row">
+                    <div class="col-8">
+                        <label class="form-label">Сумма заправки (руб)</label>
+                        <input type="number" step="0.01" class="form-control fuel-amount" name="fuel_amount[]"
+                               min="0" onchange="calculatePreview()">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label">Время</label>
+                        <input type="time" class="form-control" name="fuel_time[]">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Предварительный расчет -->
+    <div class="card mb-4 calculation-result" id="preview-calculation" style="display: none;">
+        <div class="card-header bg-secondary text-white">
+            <i class="fas fa-calculator"></i> Предварительный расчет
+        </div>
+        <div class="card-body">
+            <div id="calculation-result"></div>
+        </div>
+    </div>
+
+    <div class="d-grid gap-2">
+        <button type="submit" class="btn btn-success btn-lg">
+            <i class="fas fa-save"></i> Сохранить смену
+        </button>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function addFuelField() {
+    const fuelFields = document.getElementById('fuel-fields');
+    const newField = document.createElement('div');
+    newField.className = 'fuel-field mb-2';
+    newField.innerHTML = `
+        <div class="row">
+            <div class="col-8">
+                <input type="number" step="0.01" class="form-control fuel-amount" name="fuel_amount[]"
+                       min="0" placeholder="Сумма заправки" onchange="calculatePreview()">
+            </div>
+            <div class="col-3">
+                <input type="time" class="form-control" name="fuel_time[]">
+            </div>
+            <div class="col-1">
+                <button type="button" class="btn btn-danger" onclick="this.parentElement.parentElement.parentElement.remove(); calculatePreview();">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+    `;
+    fuelFields.appendChild(newField);
+}
+
+async function calculatePreview() {
+    const totalIncome = parseFloat(document.getElementById('total_income').value) || 0;
+    const cashIncome = parseFloat(document.getElementById('cash_income').value) || 0;
+    const cardIncome = parseFloat(document.getElementById('card_income').value) || 0;
+
+    const fuelAmounts = Array.from(document.getElementsByClassName('fuel-amount'))
+        .map(input => parseFloat(input.value) || 0)
+        .filter(amount => amount > 0);
+
+    if (totalIncome > 0) {
+        try {
+            const response = await fetch('/api/calculate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    total_income: totalIncome,
+                    cash_income: cashIncome,
+                    card_income: cardIncome,
+                    fuel_costs: fuelAmounts
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error);
+            }
+
+            document.getElementById('calculation-result').innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Общая выручка:</strong> ${result.total_income.toFixed(2)} руб.</p>
+                        <p><strong>Наличные:</strong> ${result.cash_income.toFixed(2)} руб.</p>
+                        <p><strong>Безналичные:</strong> ${result.card_income.toFixed(2)} руб.</p>
+                        <p><strong>Затраты на бензин:</strong> ${result.total_fuel_cost.toFixed(2)} руб.</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Чистый доход:</strong> ${result.net_income.toFixed(2)} руб.</p>
+                        <p><strong>Водитель (50%):</strong> ${result.driver_income.toFixed(2)} руб.</p>
+                        <p><strong>Компания (50%):</strong> ${result.company_income.toFixed(2)} руб.</p>
+                        <p class="fw-bold text-primary">${result.settlement_description}</p>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('preview-calculation').style.display = 'block';
+
+        } catch (error) {
+            console.error('Ошибка расчета:', error);
+        }
+    } else {
+        document.getElementById('preview-calculation').style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

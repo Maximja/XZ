@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Таксопарк - Панель управления</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .stats-card { transition: transform 0.2s; }
+        .stats-card:hover { transform: translateY(-5px); }
+        .problem-card { border-left: 4px solid #dc3545; }
+        .problem-card.resolved { border-left-color: #198754; }
+        .status-badge { font-size: 0.8em; }
+        .filter-section { background: #f8f9fa; border-radius: 8px; padding: 15px; margin-bottom: 20px; }
+        .comment-card { background: #f8f9fa; }
+        .navbar-user-info { color: #fff; margin-right: 15px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">
+                <i class="fas fa-taxi"></i> Таксопарк - Панель управления
+            </span>
+
+            <!-- Блок авторизации -->
+            <div class="navbar-nav ms-auto flex-row align-items-center">
+                 <a class="btn btn-success me-3" href="/salary">
+                <i class="fas fa-calculator me-1"></i> Расчет зарплат
+            </a>
+                {% if session.user_id %}
+                    <span class="navbar-user-info me-3">
+                        <i class="fas fa-user me-1"></i> {{ session.full_name }}
+                    </span>
+                    <div class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle text-white" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-cog me-1"></i> Аккаунт
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+
+                            <li><a class="dropdown-item text-danger" href="/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>Выйти
+                            </a></li>
+
+                        </ul>
+                    </div>
+                {% else %}
+                    <a class="nav-link text-white" href="/login">
+                        <i class="fas fa-sign-in-alt me-1"></i> Войти
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <!-- Сообщения flash -->
+    <div class="container mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="container mt-4">
+        <!-- Проверка авторизации -->
+        {% if not session.user_id %}
+            <div class="alert alert-warning text-center">
+                <h4>Требуется авторизация</h4>
+                <p>Для доступа к панели управления необходимо войти в систему</p>
+                <a href="/login" class="btn btn-primary">
+                    <i class="fas fa-sign-in-alt me-2"></i>Войти в систему
+                </a>
+            </div>
+        {% else %}
+            <!-- Статистика -->
+            <div class="row mb-4" id="stats-section">
+                <div class="col-md-3">
+                    <div class="card stats-card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4 id="total-problems">0</h4>
+                                    <p class="mb-0">Всего заявок</p>
+                                </div>
+                                <i class="fas fa-clipboard-list fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card stats-card bg-warning text-dark">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4 id="active-problems">0</h4>
+                                    <p class="mb-0">Актуальные</p>
+                                </div>
+                                <i class="fas fa-exclamation-triangle fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card stats-card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4 id="resolved-problems">0</h4>
+                                    <p class="mb-0">Решено</p>
+                                </div>
+                                <i class="fas fa-check-circle fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card stats-card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4 id="resolved-percentage">0%</h4>
+                                    <p class="mb-0">Эффективность</p>
+                                </div>
+                                <i class="fas fa-chart-line fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Кнопки управления -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-outline-primary active" data-filter="all">Все заявки</button>
+                        <button type="button" class="btn btn-outline-warning" data-filter="active">Актуальные</button>
+                        <button type="button" class="btn btn-outline-success" data-filter="resolved">Решенные</button>
+                    </div>
+                    <button class="btn btn-success ms-2" id="create-problem-btn">
+                        <i class="fas fa-plus"></i> Новая заявка
+                    </button>
+                    <button class="btn btn-outline-info float-end" id="refresh-btn">
+                        <i class="fas fa-sync-alt"></i> Обновить
+                    </button>
+                </div>
+            </div>
+
+            <!-- Фильтры -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    <div class="filter-section">
+                        <h5><i class="fas fa-filter"></i> Фильтры</h5>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label">Машина</label>
+                                <select class="form-select" id="filter-car">
+                                    <option value="">Все машины</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Водитель</label>
+                                <select class="form-select" id="filter-driver">
+                                    <option value="">Все водители</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Тип проблемы</label>
+                                <select class="form-select" id="filter-problem-type">
+                                    <option value="">Все типы</option>
+                                    <option value="Двигатель">Двигатель</option>
+                                    <option value="Тормоза">Тормоза</option>
+                                    <option value="Электроника">Электроника</option>
+                                    <option value="Коробка передач">Коробка передач</option>
+                                    <option value="Кузов/салон">Кузов/салон</option>
+                                    <option value="Шины/колеса">Шины/колеса</option>
+                                    <option value="Другое">Другое</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Дата от</label>
+                                <input type="date" class="form-control" id="filter-date-from">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Дата до</label>
+                                <input type="date" class="form-control" id="filter-date-to">
+                            </div>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <button class="btn btn-primary" id="apply-filters">
+                                    <i class="fas fa-search"></i> Применить фильтры
+                                </button>
+                                <button class="btn btn-outline-secondary" id="clear-filters">
+                                    <i class="fas fa-times"></i> Сбросить
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Список заявок -->
+            <div class="row">
+                <div class="col-12">
+                    <div id="problems-list">
+                        <!-- Заявки будут загружены через JavaScript -->
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Модальное окно для деталей заявки -->
+    <div class="modal fade" id="problemModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Детали заявки #<span id="modal-problem-id"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="modal-problem-details">
+                        <!-- Детали заявки -->
+                    </div>
+
+                    <!-- Комментарии -->
+                    <div class="mt-4">
+                        <h6><i class="fas fa-comments"></i> Комментарии</h6>
+                        <div id="modal-comments">
+                            <!-- Комментарии будут загружены здесь -->
+                        </div>
+
+                        <!-- Форма добавления комментария -->
+                        <div class="mt-3">
+                            <form id="add-comment-form">
+                                <div class="mb-2">
+                                    <input type="text" class="form-control" id="comment-author" placeholder="Ваше имя" value="{{ session.full_name }}" required>
+                                </div>
+                                <div class="mb-2">
+                                    <textarea class="form-control" id="comment-text" placeholder="Текст комментария" rows="3" required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="fas fa-plus"></i> Добавить комментарий
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+                    <button type="button" class="btn btn-success" id="resolve-btn">Пометить решенной</button>
+                    <button type="button" class="btn btn-warning" id="activate-btn">Вернуть в актуальные</button>
+                    <button type="button" class="btn btn-danger" id="delete-btn">Удалить заявку</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для создания заявки -->
+    <div class="modal fade" id="createProblemModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Создание новой заявки</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="create-problem-form">
+                        <div class="mb-3">
+                            <label class="form-label">Марка автомобиля *</label>
+                            <input type="text" class="form-control" id="new-car-brand" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Госномер *</label>
+                            <input type="text" class="form-control" id="new-car-number" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Тип проблемы *</label>
+                            <select class="form-select" id="new-problem-type" required>
+                                <option value="">Выберите тип проблемы</option>
+                                <option value="Двигатель">Двигатель</option>
+                                <option value="Тормоза">Тормоза</option>
+                                <option value="Электроника">Электроника</option>
+                                <option value="Коробка передач">Коробка передач</option>
+                                <option value="Кузов/салон">Кузов/салон</option>
+                                <option value="Шины/колеса">Шины/колеса</option>
+                                <option value="Другое">Другое</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Описание проблемы *</label>
+                            <textarea class="form-control" id="new-description" rows="4" required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Имя водителя</label>
+                            <input type="text" class="form-control" id="new-driver-name" value="{{ session.full_name }}">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="button" class="btn btn-primary" id="submit-problem-btn">Создать заявку</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/app.js"></script>
+
+</body>
+</html>

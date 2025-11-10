@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-file-invoice"></i> Детали смены #{{ shift.id }}</h2>
+    <a href="/" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left"></i> Назад к списку
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <i class="fas fa-info-circle"></i> Информация о смене
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <th>Водитель:</th>
+                        <td>{{ shift.driver_name }}</td>
+                    </tr>
+                    <tr>
+                        <th>Автомобиль:</th>
+                        <td>{{ shift.car_number }}</td>
+                    </tr>
+                    <tr>
+                        <th>Дата:</th>
+                        <td>{{ shift.shift_date.strftime('%d.%m.%Y') }}</td>
+                    </tr>
+                    <tr>
+                        <th>Время работы:</th>
+                        <td>{{ shift.start_time.strftime('%H:%M') }} - {{ shift.end_time.strftime('%H:%M') }}</td>
+                    </tr>
+                    <tr>
+                        <th>Пробег:</th>
+                        <td>{{ shift.start_mileage }} → {{ shift.end_mileage }} км ({{ calculation.mileage }} км всего)</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                <i class="fas fa-money-bill-wave"></i> Выручка
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <th>Общая выручка:</th>
+                        <td class="fw-bold">{{ "%.2f"|format(shift.total_income) }} руб.</td>
+                    </tr>
+                    <tr>
+                        <th>Наличные:</th>
+                        <td>{{ "%.2f"|format(shift.cash_income) }} руб.</td>
+                    </tr>
+                    <tr>
+                        <th>Безналичные:</th>
+                        <td>{{ "%.2f"|format(shift.card_income) }} руб.</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark">
+                <i class="fas fa-gas-pump"></i> Заправки
+            </div>
+            <div class="card-body">
+                {% if shift.fuel_refills %}
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Сумма</th>
+                            <th>Время</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fuel in shift.fuel_refills %}
+                        <tr>
+                            <td>{{ "%.2f"|format(fuel.amount) }} руб.</td>
+                            <td>{{ fuel.timestamp.strftime('%H:%M') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-active">
+                            <th>Всего:</th>
+                            <th>{{ "%.2f"|format(calculation.total_fuel_cost) }} руб.</th>
+                        </tr>
+                    </tfoot>
+                </table>
+                {% else %}
+                <p class="text-muted">Заправок не было</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <i class="fas fa-calculator"></i> Расчет по схеме 50/50
+            </div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <tr>
+                        <td>Общая выручка:</td>
+                        <td class="text-end">{{ "%.2f"|format(calculation.total_income) }} руб.</td>
+                    </tr>
+                    <tr>
+                        <td>Затраты на бензин:</td>
+                        <td class="text-end">-{{ "%.2f"|format(calculation.total_fuel_cost) }} руб.</td>
+                    </tr>
+                    <tr class="table-active">
+                        <th>Чистый доход:</th>
+                        <th class="text-end">{{ "%.2f"|format(calculation.net_income) }} руб.</th>
+                    </tr>
+                    <tr>
+                        <td>Водитель (50%):</td>
+                        <td class="text-end text-success">{{ "%.2f"|format(calculation.driver_income) }} руб.</td>
+                    </tr>
+                    <tr>
+                        <td>Компания (50%):</td>
+                        <td class="text-end text-primary">{{ "%.2f"|format(calculation.company_income) }} руб.</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header {% if calculation.final_settlement >= 0 %}bg-danger{% else %}bg-success{% endif %} text-white">
+        <i class="fas fa-handshake"></i> Итоговый расчет с водителем
+    </div>
+    <div class="card-body text-center">
+        <h4 class="{% if calculation.final_settlement >= 0 %}text-danger{% else %}text-success{% endif %}">
+            {{ calculation.settlement_description }}
+        </h4>
+
+        <div class="row mt-4">
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h6>Наличные у водителя</h6>
+                        <h4 class="text-primary">{{ "%.2f"|format(shift.cash_income) }} руб.</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h6>Заработал водитель</h6>
+                        <h4 class="text-success">{{ "%.2f"|format(calculation.driver_income) }} руб.</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h6>Итоговый расчет</h6>
+                        <h4 class="{% if calculation.final_settlement >= 0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ "%.2f"|format(calculation.final_settlement|abs) }} руб.
+                        </h4>
+                        <small class="text-muted">
+                            {% if calculation.final_settlement >= 0 %}
+                                Водитель сдает в кассу
+                            {% else %}
+                                Компания доплачивает водителю
+                            {% endif %}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="text-center mt-4">
+    <small class="text-muted">
+        Смена создана: {{ shift.created_at.strftime('%d.%m.%Y %H:%M') }}
+    </small>
+</div>
+{% endblock %}
